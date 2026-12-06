@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pro Saliappi & Ravinto</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans antialiased">
+    <div id="app" class="max-w-4xl mx-auto p-4 sm:p-6 pb-24">
+        <!-- Päänavigaatio -->
+        <header class="flex flex-col sm:flex-row justify-between items-center mb-6 pb-4 border-b border-slate-800 gap-4">
+            <div>
+                <h1 class="text-2xl font-bold tracking-tight text-emerald-400 flex items-center gap-2">
+                    🏋️‍♂️ Pro Saliappi & Ravinto
+                </h1>
+                <p class="text-sm text-slate-400">Treenit, liikehistoria ja viralliset Vahava-ruokavaliot</p>
+            </div>
+            <div class="flex bg-slate-900 p-1 rounded-xl border border-slate-800 w-full sm:w-auto justify-center">
+                <button id="tab-btn-workout" class="px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-emerald-500 text-slate-950 transition-all flex-1 sm:flex-initial">Treeni</button>
+                <button id="tab-btn-history" class="px-3 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-400 hover:text-white transition-all flex-1 sm:flex-initial">Historia & PR</button>
+                <button id="tab-btn-nutrition" class="px-3 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-400 hover:text-white transition-all flex-1 sm:flex-initial">🍽️ Ravinto & Dieetit</button>
+            </div>
+        </header>
+
+        <!-- Ohjelman valinta & hallinta yläpalkissa -->
+        <section id="program-toolbar" class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-lg mb-6 flex flex-col sm:flex-row justify-between items-center gap-3">
+            <div class="w-full sm:w-auto flex-1">
+                <label class="block text-xs font-semibold text-slate-400 mb-1">Aktiivinen treeniohjelma:</label>
+                <select id="programSelect" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-emerald-400 font-bold focus:outline-none focus:border-emerald-500">
+                    <!-- Täytetään dynaamisesti -->
+                </select>
+            </div>
+            <div class="flex flex-wrap gap-2 w-full sm:w-auto justify-end">
+                <button id="newSeasonBtn" class="bg-emerald-600/35 hover:bg-emerald-600/50 text-emerald-300 font-semibold px-3 py-2 rounded-xl text-xs border border-emerald-500/40">🔄 Aloita uusi kausi</button>
+                <label class="cursor-pointer bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold px-3 py-2 rounded-xl text-xs border border-slate-700 inline-flex items-center gap-1.5">
+                    📁 Tuo CSV
+                    <input type="file" id="csvFileInput" accept=".csv" class="hidden">
+                </label>
+                <button id="downloadTemplateBtn" class="bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold px-3 py-2 rounded-xl text-xs border border-slate-700">⬇️ Mallipohja</button>
+                <button id="deleteProgramBtn" class="bg-red-950/40 hover:bg-red-900/50 text-red-400 border border-red-900/50 px-3 py-2 rounded-xl text-xs">🗑️ Poista</button>
+            </div>
+        </section>
+
+        <!-- Treeninäkymä -->
+        <main id="tab-workout" class="space-y-6">
+            <div id="workout-container" class="space-y-4"></div>
+        </main>
+
+        <!-- Focus Mode / Yksittäisen treeninäkymä -->
+        <div id="focus-view" class="hidden space-y-6">
+            <div class="flex items-center justify-between bg-slate-900/90 p-4 rounded-2xl border border-slate-800">
+                <button id="backToWeekBtn" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold px-3 py-2 rounded-xl border border-slate-700">← Takaisin viikkoon</button>
+                <div id="focus-title" class="text-sm font-bold text-emerald-400 text-center"></div>
+                <div class="w-20"></div>
+            </div>
+            <div class="flex gap-1.5 overflow-x-auto pb-2" id="focus-exercise-tabs"></div>
+            <div id="focus-exercise-card" class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-4"></div>
+        </div>
+
+        <!-- Historia & Ennätykset -näkymä -->
+        <main id="tab-history" class="hidden space-y-6">
+            <section class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 shadow-lg">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-4">
+                    <div>
+                        <h2 class="text-lg font-semibold text-slate-200">Liikehistoria ja Ennätykset (PR)</h2>
+                        <p class="text-sm text-slate-400">Seuraa painojen kehitystä ja maksimituloksia.</p>
+                    </div>
+                    <div class="flex gap-2 w-full sm:w-auto">
+                        <button id="exportHistoryBtn" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold px-3 py-2 rounded-lg border border-slate-700">Vie historia CSV:nä</button>
+                        <button id="clearHistoryBtn" class="bg-red-950/40 hover:bg-red-900/50 text-red-400 border border-red-900/50 text-xs px-3 py-2 rounded-lg">Tyhjennä historia</button>
+                    </div>
+                </div>
+                <div class="mb-4">
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Valitse liike kehityskäyrälle:</label>
+                    <select id="historyExerciseSelect" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-emerald-500">
+                        <option value="">Ei valittuja liikkeitä</option>
+                    </select>
+                </div>
+                <div class="bg-slate-950/60 p-4 rounded-xl border border-slate-800/80 h-64 relative mb-6">
+                    <canvas id="progressChart"></canvas>
+                </div>
+
+                <!-- Vanhojen muistiinpanojen / suoritusten lista -->
+                <h3 class="text-md font-semibold text-slate-200 mb-3">Valitun liikkeen aiemmat suoritukset & muistiinpanot</h3>
+                <div id="exerciseHistoryList" class="space-y-2 max-h-60 overflow-y-auto pr-2">
+                    <p class="text-sm text-slate-500 italic">Ei aikaisempia merkintöjä tälle liikkeelle.</p>
+                </div>
+            </section>
+
+            <section class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 shadow-lg">
+                <h3 class="text-md font-semibold text-slate-200 mb-3">Henkilökohtaiset maksimit (PR)</h3>
+                <div id="prTableContainer" class="overflow-x-auto">
+                    <p class="text-sm text-slate-500 italic">Ei tallennettuja suorituksia vielä.</p>
+                </div>
+            </section>
+        </main>
+
+        <!-- Ravinto & Dieetit -näkymä -->
+        <main id="tab-nutrition" class="hidden space-y-6">
+            <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-lg space-y-4">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-800 pb-4">
+                    <div>
+                        <h2 class="text-lg font-bold text-emerald-400">🥗 Viralliset ruokavaliot</h2>
+                        <p class="text-xs text-slate-400">Valitse aktiivinen ruokavalio nähdäksesi ateriat ja ohjeet.</p>
+                    </div>
+                    <div class="w-full sm:w-72">
+                        <select id="dietSelect" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-emerald-400 font-bold focus:outline-none focus:border-emerald-500">
+                            <option value="gains80">Gains alle 80 kg</option>
+                            <option value="gains100">Gains alle 100 kg</option>
+                            <option value="shred80">Shred alle 80 kg</option>
+                            <option value="shred100">Shred alle 100 kg</option>
+                        </select>
+                    </div>
+                </div>
+                <div id="dietMealsContainer" class="space-y-4 pt-2"></div>
+            </section>
+
+            <section class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 shadow-lg space-y-4">
+                <h3 class="text-md font-semibold text-emerald-400 border-b border-slate-800 pb-2">💧 Vesi, Suola & Vitamiinit (Päivittäiset ohjeet)</h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs text-slate-300">
+                    <div class="bg-slate-950/60 p-4 rounded-xl border border-slate-800 space-y-2">
+                        <p class="font-bold text-slate-200">🌊 Vesi: 4–5 litraa / vrk</p>
+                        <p>Juo vettä tasaisesti pitkin päivää. Älä laske tähän määrään treenijuomia tai muita juomia.</p>
+                        <p class="font-bold text-slate-200 pt-2">🧂 Suola: 8–10 g / vrk</p>
+                        <p>Mittaa valmiiksi ja ripottele valmiin ruoan päälle. Suhteuta suola veteen (1 l vettä / 2 g suolaa).</p>
+                    </div>
+                    <div class="bg-slate-950/60 p-4 rounded-xl border border-slate-800 space-y-2">
+                        <p class="font-bold text-slate-200">💊 Vitamiinit & Lisäravinteet:</p>
+                        <ul class="list-disc list-inside space-y-1 text-slate-300">
+                            <li><strong>Monivitamiini:</strong> Vahva valmiste aamuisin.</li>
+                            <li><strong>C-vitamiini:</strong> 1500 mg tasaisesti pitkin päivää.</li>
+                            <li><strong>Magnesiumsitraatti:</strong> 300–400 mg illalla.</li>
+                            <li><strong>D-vitamiini:</strong> Syksyllä/talvella 100 µg/vrk.</li>
+                            <li><strong>Kalaöljy / Omega-3:</strong> 3000 mg.</li>
+                            <li><strong>Kalsiumsitraatti:</strong> 1000 mg (tarvittaessa).</li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+
+            <section class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 shadow-lg space-y-4">
+                <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+                    <h3 class="text-md font-semibold text-emerald-400">📖 Reseptipankki (Tarkat mitat per ruokavalio)</h3>
+                    <button id="openModalBtn" class="bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-bold px-4 py-2 rounded-xl text-xs">+ Lisää oma resepti</button>
+                </div>
+                <div id="recipesContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+            </section>
+        </main>
+
+        <!-- Reseptin lisäysmodaali -->
+        <div id="recipe-modal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+            <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full p-5 space-y-4 shadow-2xl">
+                <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+                    <h3 class="text-base font-bold text-emerald-400">Lisää uusi resepti</h3>
+                    <button id="closeModalBtn" class="text-slate-400 hover:text-white text-sm font-bold px-2">✕</button>
+                </div>
+                <div class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Reseptin nimi</label>
+                        <input type="text" id="newRecipeTitle" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Ainekset (pilkulla erotettuna)</label>
+                        <input type="text" id="newRecipeIng" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200">
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button id="saveRecipeBtn" class="bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-bold px-4 py-2 rounded-xl text-xs">Tallenna</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const dietsData = {
+            gains80: {
+                title: "Gains alle 80 kg",
+                meals: [
+                    { name: "Ateria 1", items: ["60 g riisi / 60 g riisikakku / 70 g kaurahiutale / 70 g pasta", "6 kpl kananmunan valkuainen / 200 g raejuusto / 250 g rahka / 150 g kalkkunaleikkele / 30 g hera", "15 g soijalesitiini / 3 kpl kananmunan keltuainen* / 15 g oliiviöljy / 30 g cashewpähkinä", "100 g marjoja", "1 kpl banaani"] },
+                    { name: "Ateria 2", items: ["60 g riisi / 60 g riisikakku / 70 g kaurahiutale / 70 g pasta / 240 g peruna", "150 g naudan paistijauheliha 10% / 150 g kana- tai kalkkunafilee / 150 g naudan filee / 150 g vaalea kala / 35 g hera", "100-200 g sallitut vihannekset", "15 g oliiviöljy / 30 g cashewpähkinä / 70 g avokado"] },
+                    { name: "Ateria 3", items: ["50 g riisi / 50 g riisikakku / 60 g kaurahiutale / 60 g pasta / 200 g peruna", "150 g kana- tai kalkkunafilee / 150 g naudan filee / 150 g vaalea kala / 35 g hera", "100-200 g sallitut vihannekset", "10 g oliiviöljy / 20 g cashewpähkinä / 50 g avokado"] },
+                    { name: "Ateria 4 (Treenin jälkeen!)", items: ["50 g riisi / 50 g riisikakku / 60 g kaurahiutale / 60 g pasta / 200 g peruna", "200 g kana- tai kalkkunafilee / 200 g naudan filee / 200 g vaalea kala", "100-200 g sallitut vihannekset"] },
+                    { name: "Ateria 5", items: ["6 kpl kananmunan valkuainen / 200 g raejuusto / 250 g rahka / 150 g kalkkunaleikkele / 30 g hera / 100 g lohi", "100-200 g sallitut vihannekset", "20 g oliiviöljy / 40 g cashewpähkinä / 100 g avokado / 4 kpl keltuainen*"] }
+                ],
+                intra: "30 min ennen treeniä: 10 g EAA. Treenin aikana: 10 g BCAA + 30 g malto / vitargo."
+            },
+            gains100: {
+                title: "Gains alle 100 kg",
+                meals: [
+                    { name: "Ateria 1", items: ["70 g riisi / 80 g kaurahiutale / 80 g pasta / 70 g riisikakku", "8 kpl kananmunan valkuainen / 250 g raejuusto / 350 g rahka / 200 g kalkkunaleikkele / 40 g hera", "20 g soijalesitiini / 20 g oliiviöljy / 40 g cashewpähkinä / 100 g avokado / 4 kpl keltuainen", "100 g marjat", "1 kpl banaani"] },
+                    { name: "Ateria 2", items: ["60 g riisi / 60 g riisikakku / 70 g kaurahiutale / 70 g pasta / 240 g peruna", "170 g naudan paistijauheliha 10% / 170 g kana- tai kalkkunafilee / 170 g naudan filee / 170 g vaalea kala / 40 g hera", "100-200 g sallitut vihannekset", "20 g oliiviöljy / 40 g cashewpähkinä / 100 g avokado"] },
+                    { name: "Ateria 3", items: ["80 g riisi / 90 g kaurahiutale / 90 g pasta / 80 g riisikakku / 320 g peruna", "170 g kana- tai kalkkunafilee / 170 g naudan filee / 170 g vaalea kala / 40 g hera", "100-200 g sallitut vihannekset", "10 g oliiviöljy / 20 g cashewpähkinä / 50 g avokado"] },
+                    { name: "Ateria 4 (Treenin jälkeen!)", items: ["80 g riisi / 90 g kaurahiutale / 90 g pasta / 80 g riisikakku / 320 g peruna", "200 g kana- tai kalkkunafilee / 200 g naudan filee / 200 g vaalea kala", "100-200 g sallitut vihannekset"] },
+                    { name: "Ateria 5", items: ["8 kpl kananmunan valkuainen / 250 g raejuusto / 350 g rahka / 200 g kalkkunaleikkele / 40 g hera / 150 g lohi", "100-200 g sallitut vihannekset", "20 g oliiviöljy / 40 g cashewpähkinä / 100 g avokado / 4 kpl keltuainen*"] }
+                ],
+                intra: "30 min ennen treeniä: 10 g EAA. Treenin aikana: 10 g BCAA + 35 g malto / vitargo."
+            },
+            shred80: {
+                title: "Shred alle 80 kg",
+                meals: [
+                    { name: "Ateria 1", items: ["6 kpl kananmunan valkuainen / 200 g raejuusto / 250 g rahka / 150 g kalkkunaleikkele / 30 g hera", "10 g soijalesitiini / 2 kpl kananmunan keltuainen* / 10 g oliiviöljy / 20 g cashewpähkinä", "100 g marjoja"] },
+                    { name: "Ateria 2", items: ["60 g riisi / 60 g riisikakku / 70 g kaurahiutale / 70 g pasta", "150 g naudan paistijauheliha 10% / 150 g kana- tai kalkkunafilee / 150 g naudan filee / 150 g vaalea kala / 35 g hera", "100-200 g sallitut vihannekset", "15 g oliiviöljy / 30 g cashewpähkinä / 75 g avokado"] },
+                    { name: "Ateria 3", items: ["150 g kana- tai kalkkunafilee / 150 g naudan filee / 150 g vaalea kala / 35 g hera", "100-200 g sallitut vihannekset", "10 g oliiviöljy / 20 g cashewpähkinä / 50 g avokado"] },
+                    { name: "Ateria 4 (Treenin jälkeen!)", items: ["60 g riisi / 60 g riisikakku / 70 g kaurahiutale / 70 g pasta", "150 g kana- tai kalkkunafilee / 150 g naudan filee / 150 g vaalea kala", "100-200 g sallitut vihannekset"] },
+                    { name: "Ateria 5", items: ["6 kpl kananmunan valkuainen / 200 g raejuusto / 250 g rahka / 150 g kalkkunaleikkele / 30 g hera / 100 g lohi", "100-200 g sallitut vihannekset", "3 kpl kananmunan keltuainen* / 15 g oliiviöljy / 30 g cashewpähkinä / 75 g avokado"] }
+                ],
+                intra: "30 min ennen treeniä: 10 g EAA. Treenin aikana: 10 g BCAA + 20 g malto / vitargo."
+            },
+            shred100: {
+                title: "Shred alle 100 kg",
+                meals: [
+                    { name: "Ateria 1", items: ["8 kpl kananmunan valkuainen / 250 g raejuusto / 350 g rahka / 200 g kalkkunaleikkele / 40 g hera", "15 g soijalesitiini / 3 kpl kananmunan keltuainen* / 15 g oliiviöljy / 30 g cashewpähkinä / 75 g avokado", "100 g marjat"] },
+                    { name: "Ateria 2", items: ["90 g riisi / 90 g riisikakku / 100 g kaurahiutale / 100 g pasta", "170 g naudan paistijauheliha 10% / 170 g kana- tai kalkkunafilee / 170 g naudan filee / 170 g vaalea kala / 40 g hera", "100-200 g sallitut vihannekset", "15 g oliiviöljy / 30 g cashewpähkinä / 75 g avokado"] },
+                    { name: "Ateria 3", items: ["170 g kana- tai kalkkunafilee / 170 g naudan filee / 170 g vaalea kala / 40 g hera", "100-200 g sallitut vihannekset", "10 g oliiviöljy / 20 g cashewpähkinä / 50 g avokado"] },
+                    { name: "Ateria 4 (Treenin jälkeen!)", items: ["90 g riisi / 90 g riisikakku / 100 g kaurahiutale / 100 g pasta", "200 g kana- tai kalkkunafilee / 200 g naudan filee / 200 g vaalea kala / 50 g hera", "100-200 g sallitut vihannekset"] },
+                    { name: "Ateria 5", items: ["8 kpl kananmunan valkuainen / 250 g raejuusto / 350 g rahka / 200 g kalkkunaleikkele / 40 g hera / 150 g lohi", "100-200 g sallitut vihannekset", "20 g oliiviöljy / 40 g cashewpähkinä / 100 g avokado / 4 kpl keltuainen*"] }
+                ],
+                intra: "30 min ennen treeniä: 10 g EAA. Treenin aikana: 10 g BCAA + 20 g malto / vitargo."
+            }
+        };
+
+        const defaultPrograms = {
+            "Legioona 10 viikkoa": `Viikko;Treenipäivä;Liike;Sarjat;Toistot;Paino_kg;Ohje
+1;Treeni 1 - Rinta & Ojentajat;Penkkipunnerrus;1;1;0;MAX (Etsi tämän hetken 1 toiston maksimi)
+1;Treeni 1 - Rinta & Ojentajat;Penkkipunnerrus;2;2;0;90% maksimista, 2x4 sarjaa 85%
+1;Treeni 1 - Rinta & Ojentajat;Kova apuliike;3;10;0;Valitse sopiva apuliike
+1;Treeni 1 - Rinta & Ojentajat;Ristitalja;3;15;0;Hallittu liike
+1;Treeni 1 - Rinta & Ojentajat;Dippi;2;10;0;Kehonpaino tai lisäpaino
+1;Treeni 1 - Rinta & Ojentajat;JM Press;3;10;0;Ojentajaliike
+1;Treeni 1 - Rinta & Ojentajat;Ojentajatalja;3;15;0;Pumppailu loppuun
+1;Treeni 1 - Rinta & Ojentajat;Lankku;3;1min;0;Pidä tiukkana
+1;Treeni 2 - Jalat;Kyykky;1;1;0;MAX (Etsi tämän hetken 1 toiston maksimi)
+1;Treeni 2 - Jalat;Kyykky;2;2;0;90% maksimista, 2x4 sarjaa 85%
+1;Treeni 2 - Jalat;Kova apuliike;3;10;0;Valitse sopiva apuliike
+1;Treeni 2 - Jalat;Jalkaprässi leveä;3;12;0;Leveä asento
+1;Treeni 2 - Jalat;Reiden koukistus;3;15;0;Hidas lasku
+1;Treeni 2 - Jalat;Pohkeet seisten;3;20;0;Täysi liikerata
+1;Treeni 2 - Jalat;Dragon flag;3;6;0;Keskivartalo
+1;Treeni 3 - Rinta & Kädet;Penkkipunnerrus;4;8;0;70% kuorma
+1;Treeni 3 - Rinta & Kädet;Pystypunnerrus käsipainoilla;3;10;0;Istuen tai seisten
+1;Treeni 3 - Rinta & Kädet;Vipunosto käsipainoilla;4;15;0;Sivulle
+1;Treeni 3 - Rinta & Kädet;Hauiskääntö vuorotahtiin;3;10;0;Käsipainoilla
+1;Treeni 3 - Rinta & Kädet;Scott hauis taljassa;3;15;0;Pumppailu
+1;Treeni 3 - Rinta & Kädet;Hauiskääntö tangolla;3;10;0;Perusliike
+1;Treeni 4 - Selkä & Kyykky;Maastaveto;1;1;0;MAX (Etsi tämän hetken 1 toiston maksimi)
+1;Treeni 4 - Selkä & Kyykky;Maastaveto;2;2;0;90% maksimista, 2x4 sarjaa 85%
+1;Treeni 4 - Selkä & Kyykky;Kova apuliike;2;10;0;Valitse sopiva apuliike
+1;Treeni 4 - Selkä & Kyykky;Leuanveto/ylätalja;3;10;0;Leveä ote
+1;Treeni 4 - Selkä & Kyykky;Tuettu soutu;3;10;0;Rintatuettu
+1;Treeni 4 - Selkä & Kyykky;Kyykky;4;8;0;70% kuorma
+1;Treeni 4 - Selkä & Kyykky;Voimapyörä;3;10;0;Keskivartalo
+2;Treeni 1 - Rinta & Ojentajat;Penkkipunnerrus;1;3;0;90% maksimista, 3x3 sarjaa 85%
+2;Treeni 1 - Rinta & Ojentajat;Kova apuliike;3;10;0;Apuliike
+2;Treeni 1 - Rinta & Ojentajat;Ristitalja;3;15;0;Pumppailu
+2;Treeni 1 - Rinta & Ojentajat;Dippi;2;10;0;Dippi
+2;Treeni 1 - Rinta & Ojentajat;JM Press;3;10;0;JM Press
+2;Treeni 1 - Rinta & Ojentajat;Ojentajatalja;3;15;0;Talja
+2;Treeni 1 - Rinta & Ojentajat;Lankku;3;1min;0;Lankku
+2;Treeni 2 - Jalat;Kyykky;1;3;0;90% maksimista, 3x3 sarjaa 85%
+2;Treeni 2 - Jalat;Kova apuliike;3;10;0;Apuliike
+2;Treeni 2 - Jalat;Jalkaprässi leveä;3;12;0;Prässi
+2;Treeni 2 - Jalat;Reiden koukistus;3;15;0;Koukistus
+2;Treeni 2 - Jalat;Pohkeet seisten;3;20;0;Pohkeet
+2;Treeni 2 - Jalat;Dragon flag;3;6;0;Vatsa
+2;Treeni 3 - Rinta & Kädet;Penkkipunnerrus;4;8;0;70% kuorma
+2;Treeni 3 - Rinta & Kädet;Pystypunnerrus käsipainoilla;3;10;0;Käsipainot
+2;Treeni 3 - Rinta & Kädet;Vipunosto käsipainoilla;4;15;0;Sivulle
+2;Treeni 3 - Rinta & Kädet;Hauiskääntö vuorotahtiin;3;10;0;Vuorotahtiin
+2;Treeni 3 - Rinta & Kädet;Scott hauis taljassa;3;15;0;Talja
+2;Treeni 3 - Rinta & Kädet;Hauiskääntö tangolla;3;10;0;Tanko
+2;Treeni 4 - Selkä & Kyykky;Maastaveto;4;8;0;70% kuorma
+2;Treeni 4 - Selkä & Kyykky;Kova apuliike;2;10;0;Apuliike
+2;Treeni 4 - Selkä & Kyykky;Leuanveto/ylätalja;3;10;0;Ylätalja
+2;Treeni 4 - Selkä & Kyykky;Tuettu soutu;3;10;0;Soutu
+2;Treeni 4 - Selkä & Kyykky;Kyykky;4;8;0;70% kuorma
+2;Treeni 4 - Selkä & Kyykky;Voimapyörä;3;10;0;Vatsa
+3;Treeni 1 - Rinta & Ojentajat;Penkkipunnerrus;3;2;0;90% maksimista, 3x4 sarjaa 85%
+3;Treeni 1 - Rinta & Ojentajat;Kova apuliike;3;10;0;Apuliike
+3;Treeni 1 - Rinta & Ojentajat;Ristitalja;3;15;0;Ristitalja
+3;Treeni 1 - Rinta & Ojentajat;Dippi;2;10;0;Dippi
+3;Treeni 1 - Rinta & Ojentajat;JM Press;3;10;0;JM Press
+3;Treeni 1 - Rinta & Ojentajat;Ojentajatalja;3;15;0;Talja
+3;Treeni 1 - Rinta & Ojentajat;Lankku;3;1min;0;Lankku
+3;Treeni 2 - Selkä & Kyykky;Maastaveto;3;2;0;90% maksimista, 3x4 sarjaa 85%
+3;Treeni 2 - Selkä & Kyykky;Kova apuliike;2;10;0;Apuliike
+3;Treeni 2 - Selkä & Kyykky;Leuanveto/ylätalja;3;10;0;Ylätalja
+3;Treeni 2 - Selkä & Kyykky;Tuettu soutu;3;10;0;Soutu
+3;Treeni 2 - Selkä & Kyykky;Kyykky;4;8;0;70% kuorma
+3;Treeni 2 - Selkä & Kyykky;Voimapyörä;3;10;0;Vatsa
+3;Treeni 3 - Rinta & Kädet;Penkkipunnerrus;4;8;0;70% kuorma
+3;Treeni 3 - Rinta & Kädet;Pystypunnerrus käsipainoilla;3;10;0;Käsipainot
+3;Treeni 3 - Rinta & Kädet;Vipunosto käsipainoilla;4;15;0;Sivulle
+3;Treeni 3 - Rinta & Kädet;Hauiskääntö vuorotahtiin;3;10;0;Vuorotahtiin
+3;Treeni 3 - Rinta & Kädet;Scott hauis taljassa;3;15;0;Talja
+3;Treeni 3 - Rinta & Kädet;Hauiskääntö tangolla;3;10;0;Tanko
+3;Treeni 4 - Jalat;Kyykky;3;2;0;90% maksimista, 3x4 sarjaa 85%
+3;Treeni 4 - Jalat;Maastaveto;4;8;0;70% kuorma
+3;Treeni 4 - Jalat;Jalkaprässi leveä;3;12;0;Prässi
+3;Treeni 4 - Jalat;Reiden koukistus;3;15;0;Koukistus
+3;Treeni 4 - Jalat;Pohkeet seisten;3;20;0;Pohkeet
+3;Treeni 4 - Jalat;Dragon flag;3;6;0;Vatsa
+4;Treeni 1 - Rinta & Ojentajat;Penkkipunnerrus;2;1;0;95% maksimista, 2x5 sarjaa 85%
+4;Treeni 1 - Rinta & Ojentajat;Kova apuliike;3;8;0;Apuliike
+4;Treeni 1 - Rinta & Ojentajat;Ristitalja;3;15;0;Ristitalja
+4;Treeni 1 - Rinta & Ojentajat;Dippi;2;10;0;Dippi
+4;Treeni 1 - Rinta & Ojentajat;JM Press;3;10;0;JM Press
+4;Treeni 1 - Rinta & Ojentajat;Ojentajatalja;3;15;0;Talja
+4;Treeni 1 - Rinta & Ojentajat;Lankku;3;1min;0;Lankku
+4;Treeni 2 - Jalat;Kyykky;2;1;0;95% maksimista, 2x5 sarjaa 85%
+4;Treeni 2 - Jalat;Kova apuliike;3;8;0;Apuliike
+4;Treeni 2 - Jalat;Jalkaprässi leveä;3;12;0;Prässi
+4;Treeni 2 - Jalat;Reiden koukistus;3;15;0;Koukistus
+4;Treeni 2 - Jalat;Pohkeet seisten;3;20;0;Pohkeet
+4;Treeni 2 - Jalat;Dragon flag;3;6;0;Vatsa
+4;Treeni 3 - Rinta & Kädet;Penkkipunnerrus;4;8;0;70% kuorma
+4;Treeni 3 - Rinta & Kädet;Pystypunnerrus käsipainoilla;3;8;0;Käsipainot
+4;Treeni 3 - Rinta & Kädet;Vipunosto käsipainoilla;4;15;0;Sivulle
+4;Treeni 3 - Rinta & Kädet;Hauiskääntö vuorotahtiin;3;10;0;Vuorotahtiin
+4;Treeni 3 - Rinta & Kädet;Hauiskääntö tangolla;3;15;0;Tanko
+4;Treeni 3 - Rinta & Kädet;Scott hauis taljassa;3;10;0;Talja
+4;Treeni 4 - Selkä & Kyykky;Maastaveto;2;1;0;95% maksimista, 2x5 sarjaa 85%
+4;Treeni 4 - Selkä & Kyykky;Kova apuliike;3;8;0;Apuliike
+4;Treeni 4 - Selkä & Kyykky;Leuanveto/ylätalja;3;10;0;Ylätalja
+4;Treeni 4 - Selkä & Kyykky;Tuettu soutu;3;10;0;Soutu
+4;Treeni 4 - Selkä & Kyykky;Kyykky;4;8;0;70% kuorma
+4;Treeni 4 - Selkä & Kyykky;Voimapyörä;3;10;0;Vatsa
+5;Treeni 1 - Jalat (Kevennys);Kyykky;3;8;0;50% kevennyskuorma
+5;Treeni 1 - Jalat (Kevennys);Reiden ojennus;4;15;0;Kevyt
+5;Treeni 1 - Jalat (Kevennys);Reiden koukistus;4;15;0;Kevyt
+5;Treeni 1 - Jalat (Kevennys);Jalkaprässi leveä;3;15;0;Kevyt
+5;Treeni 1 - Jalat (Kevennys);Pohkeet seisten;3;20;0;Kevyt
+5;Treeni 1 - Jalat (Kevennys);Dragon flag;3;6;0;Kevyt
+5;Treeni 2 - Rinta & Kädet (Kevennys);Penkkipunnerrus;3;8;0;60% kevennyskuorma
+5;Treeni 2 - Rinta & Kädet (Kevennys);Pec dec;3;15;0;Kevyt
+5;Treeni 2 - Rinta & Kädet (Kevennys);Ranskalainen käsipainoilla;3;10;0;Kevyt
+5;Treeni 2 - Rinta & Kädet (Kevennys);Ojentajatalja;3;15;0;Kevyt
+5;Treeni 2 - Rinta & Kädet (Kevennys);Hauiskääntö vuorotahtiin;3;10;0;Kevyt
+5;Treeni 2 - Rinta & Kädet (Kevennys);Vipunosto käsipainoilla;3;15;0;Kevyt
+5;Treeni 2 - Rinta & Kädet (Kevennys);Lankku;3;1min;0;Kevyt
+5;Treeni 3 - Selkä & Olkapäät (Kevennys);Leuanveto/ylätalja;3;10;0;Kevyt
+5;Treeni 3 - Selkä & Olkapäät (Kevennys);Alatalja;3;10;0;Kevyt
+5;Treeni 3 - Selkä & Olkapäät (Kevennys);Tuettu soutu;3;10;0;Kevyt
+5;Treeni 3 - Selkä & Olkapäät (Kevennys);Pystypunnerrus käsipainoilla;3;10;0;Kevyt
+5;Treeni 3 - Selkä & Olkapäät (Kevennys);Vipunosto käsipainoilla;3;15;0;Kevyt
+5;Treeni 3 - Selkä & Olkapäät (Kevennys);Voimapyörä;3;10;0;Kevyt
+6;Treeni 1 - Rinta & Ojentajat;Penkkipunnerrus;1;1;0;MAX
+6;Treeni 1 - Rinta & Ojentajat;Penkkipunnerrus;2;2;0;90% maksimista, 2x4 sarjaa 85%
+6;Treeni 1 - Rinta & Ojentajat;Kova apuliike;3;6;0;Apuliike
+6;Treeni 1 - Rinta & Ojentajat;Ristitalja;3;15;0;Ristitalja
+6;Treeni 1 - Rinta & Ojentajat;Dippi;2;6;0;Dippi
+6;Treeni 1 - Rinta & Ojentajat;JM Press;3;8;0;JM Press
+6;Treeni 1 - Rinta & Ojentajat;Ojentajatalja;3;15;0;Talja
+6;Treeni 1 - Rinta & Ojentajat;Lankku;3;1min;0;Lankku
+6;Treeni 2 - Jalat;Kyykky;1;1;0;MAX
+6;Treeni 2 - Jalat;Kyykky;2;2;0;90% maksimista, 2x4 sarjaa 85%
+6;Treeni 2 - Jalat;Kova apuliike;3;6;0;Apuliike
+6;Treeni 2 - Jalat;Jalkaprässi leveä;3;8;0;Prässi
+6;Treeni 2 - Jalat;Reiden koukistus;3;15;0;Koukistus
+6;Treeni 2 - Jalat;Pohkeet seisten;3;20;0;Pohkeet
+6;Treeni 2 - Jalat;Dragon flag;3;6;0;Vatsa
+6;Treeni 3 - Rinta & Kädet;Penkkipunnerrus;4;8;0;70% kuorma
+6;Treeni 3 - Rinta & Kädet;Pystypunnerrus käsipainoilla;3;5;0;Käsipainot
+6;Treeni 3 - Rinta & Kädet;Vipunosto käsipainoilla;4;15;0;Sivulle
+6;Treeni 3 - Rinta & Kädet;Hauiskääntö vuorotahtiin;3;10;0;Vuorotahtiin
+6;Treeni 3 - Rinta & Kädet;Scott hauis taljassa;3;15;0;Talja
+6;Treeni 3 - Rinta & Kädet;Hauiskääntö tangolla;3;10;0;Tanko
+6;Treeni 4 - Selkä & Kyykky;Maastaveto;1;1;0;MAX
+6;Treeni 4 - Selkä & Kyykky;Maastaveto;2;2;0;90% maksimista, 2x4 sarjaa 85%
+6;Treeni 4 - Selkä & Kyykky;Kova apuliike;3;6;0;Apuliike
+6;Treeni 4 - Selkä & Kyykky;Leuanveto/ylätalja;3;10;0;Ylätalja
+6;Treeni 4 - Selkä & Kyykky;Tuettu soutu;3;10;0;Soutu
+6;Treeni 4 - Selkä & Kyykky;Kyykky;4;8;0;70% kuorma
+6;Treeni 4 - Selkä & Kyykky;Voimapyörä;3;10;0;Vatsa
+7;Treeni 1 - Rinta & Ojentajat;Penkkipunnerrus;1;1;0;95% maksimista, 2x2 90%, 2x3 85%
+7;Treeni 1 - Rinta & Ojentajat;Kova apuliike;2;6;0;Apuliike
+7;Treeni 1 - Rinta & Ojentajat;Ristitalja;3;15;0;Ristitalja
+7;Treeni 1 - Rinta & Ojentajat;Dippi;2;6;0;Dippi
+7;Treeni 1 - Rinta & Ojentajat;JM Press;3;8;0;JM Press
+7;Treeni 1 - Rinta & Ojentajat;Ojentajatalja;3;15;0;Talja
+7;Treeni 1 - Rinta & Ojentajat;Lankku;3;1min;0;Lankku
+7;Treeni 2 - Jalat;Kyykky;1;1;0;95% maksimista, 2x2 90%, 2x3 85%
+7;Treeni 2 - Jalat;Kova apuliike;2;6;0;Apuliike
+7;Treeni 2 - Jalat;Jalkaprässi leveä;3;8;0;Prässi
+7;Treeni 2 - Jalat;Reiden koukistus;3;15;0;Koukistus
+7;Treeni 2 - Jalat;Pohkeet seisten;3;20;0;Pohkeet
+7;Treeni 2 - Jalat;Dragon flag;3;6;0;Vatsa
+7;Treeni 3 - Rinta & Kädet;Penkkipunnerrus;3;8;0;70% kuorma
+7;Treeni 3 - Rinta & Kädet;Pystypunnerrus käsipainoilla;2;5;0;Käsipainot
+7;Treeni 3 - Rinta & Kädet;Vipunosto käsipainoilla;4;15;0;Sivulle
+7;Treeni 3 - Rinta & Kädet;Hauiskääntö vuorotahtiin;3;15;0;Vuorotahtiin
+7;Treeni 3 - Rinta & Kädet;Hauiskääntö tangolla;3;10;0;Tanko
+7;Treeni 4 - Selkä & Kyykky;Maastaveto;3;8;0;70% kuorma
+7;Treeni 4 - Selkä & Kyykky;Kova apuliike;2;6;0;Apuliike
+7;Treeni 4 - Selkä & Kyykky;Leuanveto/ylätalja;3;10;0;Ylätalja
+7;Treeni 4 - Selkä & Kyykky;Tuettu soutu;3;10;0;Soutu
+7;Treeni 4 - Selkä & Kyykky;Kyykky;3;8;0;70% kuorma
+7;Treeni 4 - Selkä & Kyykky;Voimapyörä;3;10;0;Vatsa
+8;Treeni 1 - Rinta & Ojentajat;Penkkipunnerrus;1;2;0;95% maksimista, 1x3 90%, 2x3 85%
+8;Treeni 1 - Rinta & Ojentajat;Kova apuliike;2;5;0;Apuliike
+8;Treeni 1 - Rinta & Ojentajat;Ristitalja;2;15;0;Ristitalja
+8;Treeni 1 - Rinta & Ojentajat;Dippi;2;5;0;Dippi
+8;Treeni 1 - Rinta & Ojentajat;JM Press;2;8;0;JM Press
+8;Treeni 1 - Rinta & Ojentajat;Ojentajatalja;2;15;0;Talja
+8;Treeni 1 - Rinta & Ojentajat;Lankku;3;1min;0;Lankku
+8;Treeni 2 - Selkä & Kyykky;Maastaveto;1;2;0;95% maksimista, 1x3 90%, 2x3 85%
+8;Treeni 2 - Selkä & Kyykky;Kova apuliike;2;5;0;Apuliike
+8;Treeni 2 - Selkä & Kyykky;Leuanveto/ylätalja;2;10;0;Ylätalja
+8;Treeni 2 - Selkä & Kyykky;Tuettu soutu;2;10;0;Soutu
+8;Treeni 2 - Selkä & Kyykky;Kyykky;3;8;0;70% kuorma
+8;Treeni 2 - Selkä & Kyykky;Voimapyörä;3;10;0;Vatsa
+8;Treeni 3 - Rinta & Kädet;Penkkipunnerrus;3;8;0;70% kuorma
+8;Treeni 3 - Rinta & Kädet;Pystypunnerrus käsipainoilla;2;5;0;Käsipainot
+8;Treeni 3 - Rinta & Kädet;Vipunosto käsipainoilla;3;15;0;Sivulle
+8;Treeni 3 - Rinta & Kädet;Hauiskääntö vuorotahtiin;3;10;0;Vuorotahtiin
+8;Treeni 3 - Rinta & Kädet;Scott hauis taljassa;3;15;0;Talja
+8;Treeni 3 - Rinta & Kädet;Hauiskääntö tangolla;3;10;0;Tanko
+8;Treeni 4 - Jalat;Kyykky;1;2;0;95% maksimista, 1x3 90%, 2x3 85%
+8;Treeni 4 - Jalat;Maastaveto;3;8;0;70% kuorma
+8;Treeni 4 - Jalat;Jalkaprässi leveä;2;8;0;Prässi
+8;Treeni 4 - Jalat;Reiden koukistus;2;15;0;Koukistus
+8;Treeni 4 - Jalat;Pohkeet seisten;3;20;0;Pohkeet
+8;Treeni 4 - Jalat;Dragon flag;3;6;0;Vatsa
+9;Treeni 1 - Rinta & Ojentajat;Penkkipunnerrus;1;1;0;97,5% maksimista, 1x2 90%
+9;Treeni 1 - Rinta & Ojentajat;Kova apuliike;2;5;0;Apuliike
+9;Treeni 1 - Rinta & Ojentajat;Ristitalja;2;15;0;Ristitalja
+9;Treeni 1 - Rinta & Ojentajat;Dippi;1;5;0;Dippi
+9;Treeni 1 - Rinta & Ojentajat;JM Press;1;8;0;JM Press
+9;Treeni 1 - Rinta & Ojentajat;Ojentajatalja;2;15;0;Talja
+9;Treeni 1 - Rinta & Ojentajat;Lankku;3;1min;0;Lankku
+9;Treeni 2 - Selkä & Kyykky;Maastaveto;1;1;0;90% maksimista, 2x2 85%
+9;Treeni 2 - Selkä & Kyykky;Kova apuliike;2;5;0;Apuliike
+9;Treeni 2 - Selkä & Kyykky;Leuanveto/ylätalja;1;10;0;Ylätalja
+9;Treeni 2 - Selkä & Kyykky;Tuettu soutu;1;10;0;Soutu
+9;Treeni 2 - Selkä & Kyykky;Kyykky;2;6;0;60% kuorma
+9;Treeni 2 - Selkä & Kyykky;Voimapyörä;3;10;0;Vatsa
+9;Treeni 3 - Rinta & Kädet;Penkkipunnerrus;2;6;0;70% kuorma
+9;Treeni 3 - Rinta & Kädet;Pystypunnerrus käsipainoilla;1;5;0;Käsipainot
+9;Treeni 3 - Rinta & Kädet;Vipunosto käsipainoilla;2;15;0;Sivulle
+9;Treeni 3 - Rinta & Kädet;Hauiskääntö vuorotahtiin;2;10;0;Vuorotahtiin
+9;Treeni 3 - Rinta & Kädet;Scott hauis taljassa;2;15;0;Talja
+9;Treeni 3 - Rinta & Kädet;Hauiskääntö tangolla;2;10;0;Tanko
+9;Treeni 4 - Jalat;Kyykky;1;1;0;97,5% maksimista, 1x2 90%
+9;Treeni 4 - Jalat;Maastaveto;2;6;0;60% kuorma
+9;Treeni 4 - Jalat;Reiden ojennus;2;15;0;Ojennus
+9;Treeni 4 - Jalat;Reiden koukistus;2;15;0;Koukistus
+9;Treeni 4 - Jalat;Pohkeet seisten;3;20;0;Pohkeet
+9;Treeni 4 - Jalat;Dragon flag;3;6;0;Vatsa
+10;Maanantai - Peak;Kyykky;3;3;0;70% kuorma
+10;Maanantai - Peak;Penkkipunnerrus;3;3;0;80% kuorma
+10;Maanantai - Peak;Reiden ojennus;3;10;0;Apuliike
+10;Maanantai - Peak;Reiden koukistus;3;10;0;Apuliike
+10;Maanantai - Peak;Pec dec;3;10;0;Apuliike
+10;Tiistai - Peak;Maastaveto;3;3;0;60% kuorma
+10;Tiistai - Peak;Ylätalja;3;10;0;Apuliike
+10;Tiistai - Peak;Tuettu soutu;3;10;0;Apuliike
+10;Tiistai - Peak;Vipunosto;3;10;0;Apuliike
+10;Tiistai - Peak;Ojentajatalja;3;10;0;Apuliike
+10;Torstai - Peak;Kyykky;1;1;0;Nouse painoissa: 70%, 75%, 80%, 90%
+10;Torstai - Peak;Kyykky;1;1;0;MAX (Tee uusi maksimi)
+10;Perjantai - Peak;Penkkipunnerrus;1;1;0;Nouse painoissa: 70%, 80%, 85%, 90%
+10;Perjantai - Peak;Penkkipunnerrus;1;1;0;MAX (Tee uusi maksimi)
+10;Lauantai - Peak;Maastaveto;1;1;0;Nouse painoissa: 60%, 60%, 70%, 80%, 85%
+10;Lauantai - Peak;Maastaveto;1;1;0;MAX (Tee uusi maksimi)`
+        };
+
+        const defaultHistory = [];
+
+        const defaultRecipes = [
+            { id: 1, title: 'Kaura-marjapiirakka', category: 'Aamupala / Iltapala', servings: '4 annosta', ingredients: ['Proteiinilähde: 400g raejuusto TAI 300g rahka TAI 120g hera', 'Hiilihydraatti: 300g kaurahiutaleita (Gains) TAI 200g (Shred)', 'Munat: 9 kpl kokonaista munaa + 6 kpl valkuaista', 'Lisä: 150g vadelmia tai muita marjoja'], instructions: 'Vatkaa munat kuohkeaksi vaahdoksi. Sekoita joukkoon kaurahiutaleet, raejuusto/rahka/hera sekä marjat. Kaada leivinpaperilla vuoratulle uunipellille tai vuokaan. Paista uunissa 180 asteessa noin 35–40 minuuttia, kunnes pinta on kypsä ja kullanruskea. Jaa neljään yhtä suureen annokseen.' },
+            { id: 2, title: 'Lämpimät leivät', category: 'Aamupala / Iltapala', servings: '1 annos', ingredients: ['Leipä: 2–3 viipaletta täysjyväruisleipää', 'Proteiini: 1 prk (150g) tonnikalaa vedessä TAI 100g kalkkunaleikettä', 'Kastike: Ohut kerros ketsuppia tai tomaattipyreetä', 'Rasva/Juusto: 30–40g kevytjuustoraastetta'], instructions: 'Voitele ruisleipäviipaleet ohuelti ketsupilla. Lisää valutettu tonnikala tai paloiteltu kalkkunaleikkele. Kuorruta juustoraasteella. Paista uunissa 200 asteessa noin 10–12 minuuttia, kunnes juusto on sulanut ja saanut hieman väriä.' },
+            { id: 3, title: 'Tortillapitsa', category: 'Lämmin ruoka', servings: '1 annos', ingredients: ['Pohja: 1 kpl iso täysjyvätortillalätty', 'Kastike: 2–3 rkl tomaattimurskaa tai ketsuppia', 'Proteiini: 150g paistettua kanaa tai 10% paistijauhelihaa', 'Juusto: 40g rasvatonta tai kevytjuustoraastetta'], instructions: 'Levitä tortillalätty uunipellille leivinpaperin päälle. Levitä pinnalle tomaattimurska/ketsuppi. Lisää kypsennetty liha tai kana sekä juustoraaste. Paista uunissa 200 asteessa noin 8–10 minuuttia, kunnes reunat ovat rapeita ja juusto sulanut.' }
+        ];
+
+        function safeGet(key, fallback) {
+            try {
+                const item = localStorage.getItem(key);
+                return item ? JSON.parse(item) : fallback;
+            } catch (e) {
+                console.warn('Virhe luettaessa muistia, käytetään oletusta', key, e);
+                return fallback;
+            }
+        }
+
+        let allPrograms = safeGet('saliappi_all_programs', null);
+        if (!allPrograms || typeof allPrograms !== 'object' || Object.keys(allPrograms).length === 0) {
+            allPrograms = JSON.parse(JSON.stringify(defaultPrograms));
+        } else {
+            if (!allPrograms["Legioona 10 viikkoa"]) {
+                allPrograms["Legioona 10 viikkoa"] = defaultPrograms["Legioona 10 viikkoa"];
+            }
+        }
+        localStorage.setItem('saliappi_all_programs', JSON.stringify(allPrograms));
+
+        let activeProgramName = localStorage.getItem('saliappi_active_program');
+        if (!activeProgramName || !allPrograms[activeProgramName]) {
+            activeProgramName = Object.keys(allPrograms)[0];
+            localStorage.setItem('saliappi_active_program', activeProgramName);
+        }
+
+        let activeDietKey = localStorage.getItem('saliappi_active_diet') || 'gains80';
+        let currentWorkout = [];
+        let workoutHistory = safeGet('saliappi_history', defaultHistory);
+        let completedWorkouts = safeGet('saliappi_completed', {});
+        let recipes = safeGet('saliappi_recipes', defaultRecipes);
+        
+        let chartInstance = null;
+        let selectedWeekView = null;
+        let activeFocusWeek = 1;
+        let activeFocusWorkout = '';
+        let activeFocusExerciseIndex = 0;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            try {
+                document.getElementById('tab-btn-workout').addEventListener('click', () => switchTab('workout'));
+                document.getElementById('tab-btn-history').addEventListener('click', () => switchTab('history'));
+                document.getElementById('tab-btn-nutrition').addEventListener('click', () => switchTab('nutrition'));
+
+                const dietSelect = document.getElementById('dietSelect');
+                if (dietSelect) {
+                    dietSelect.value = activeDietKey;
+                    dietSelect.addEventListener('change', (e) => {
+                        activeDietKey = e.target.value;
+                        localStorage.setItem('saliappi_active_diet', activeDietKey);
+                        renderDietView();
+                    });
+                }
+
+                document.getElementById('openModalBtn').addEventListener('click', () => {
+                    document.getElementById('recipe-modal').classList.remove('hidden');
+                });
+                document.getElementById('closeModalBtn').addEventListener('click', () => {
+                    document.getElementById('recipe-modal').classList.add('hidden');
+                });
+                document.getElementById('saveRecipeBtn').addEventListener('click', () => {
+                    const title = document.getElementById('newRecipeTitle').value.trim();
+                    if (!title) { alert('Anna nimi!'); return; }
+                    recipes.push({
+                        id: Date.now(),
+                        title: title,
+                        category: 'Oma resepti',
+                        servings: '1 annos',
+                        ingredients: document.getElementById('newRecipeIng').value.split(',').map(i => i.trim()),
+                        instructions: 'Valmista ohjeen mukaan.'
+                    });
+                    localStorage.setItem('saliappi_recipes', JSON.stringify(recipes));
+                    document.getElementById('recipe-modal').classList.add('hidden');
+                    renderRecipes();
+                });
+
+                document.getElementById('programSelect').addEventListener('change', (e) => changeActiveProgram(e.target.value));
+                document.getElementById('csvFileInput').addEventListener('change', handleFileSelect);
+                document.getElementById('newSeasonBtn').addEventListener('click', startNewSeason);
+                document.getElementById('downloadTemplateBtn').addEventListener('click', downloadTemplate);
+                document.getElementById('deleteProgramBtn').addEventListener('click', deleteCurrentProgram);
+                document.getElementById('backToWeekBtn').addEventListener('click', closeFocusMode);
+                document.getElementById('exportHistoryBtn').addEventListener('click', exportHistoryCSV);
+                document.getElementById('clearHistoryBtn').addEventListener('click', clearHistoryData);
+                document.getElementById('historyExerciseSelect').addEventListener('change', () => {
+                    renderHistoryChart();
+                    renderExerciseHistoryList();
+                });
+
+                updateProgramSelectDropdown();
+                loadProgramData(activeProgramName);
+                renderMainUI();
+                updateHistoryUI();
+                renderDietView();
+                renderRecipes();
+            } catch (err) {
+                console.error("Virhe sovelluksen alustuksessa:", err);
+            }
+        });
+
+        function switchTab(tab) {
+            document.getElementById('focus-view').classList.add('hidden');
+            document.getElementById('tab-workout').classList.toggle('hidden', tab !== 'workout');
+            document.getElementById('tab-history').classList.toggle('hidden', tab !== 'history');
+            document.getElementById('tab-nutrition').classList.toggle('hidden', tab !== 'nutrition');
+            document.getElementById('program-toolbar').classList.toggle('hidden', tab === 'history' || tab === 'nutrition');
+
+            document.getElementById('tab-btn-workout').className = tab === 'workout' ? 'px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-emerald-500 text-slate-950 transition-all flex-1 sm:flex-initial' : 'px-3 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-400 hover:text-white transition-all flex-1 sm:flex-initial';
+            document.getElementById('tab-btn-history').className = tab === 'history' ? 'px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-emerald-500 text-slate-950 transition-all flex-1 sm:flex-initial' : 'px-3 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-400 hover:text-white transition-all flex-1 sm:flex-initial';
+            document.getElementById('tab-btn-nutrition').className = tab === 'nutrition' ? 'px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-emerald-500 text-slate-950 transition-all flex-1 sm:flex-initial' : 'px-3 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-400 hover:text-white transition-all flex-1 sm:flex-initial';
+            
+            if (tab === 'history') updateHistoryUI();
+            if (tab === 'nutrition') {
+                renderDietView();
+                renderRecipes();
+            }
+        }
+
+        function updateProgramSelectDropdown() {
+            const select = document.getElementById('programSelect');
+            select.innerHTML = '';
+            for (const progName of Object.keys(allPrograms)) {
+                const opt = document.createElement('option');
+                opt.value = progName;
+                opt.innerText = progName;
+                if (progName === activeProgramName) opt.selected = true;
+                select.appendChild(opt);
+            }
+        }
+
+        function changeActiveProgram(progName) {
+            activeProgramName = progName;
+            localStorage.setItem('saliappi_active_program', activeProgramName);
+            selectedWeekView = null;
+            loadProgramData(activeProgramName);
+            renderMainUI();
+        }
+
+        function loadProgramData(progName) {
+            const csvText = allPrograms[progName];
+            if (csvText) parseAndLoadCSV(csvText, false);
+        }
+
+        function handleFileSelect(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            let progName = prompt('Anna tälle treeniohjelmalle nimi:', file.name.replace(/\.[^/.]+$/, ''));
+            if (!progName) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const csvText = e.target.result;
+                allPrograms[progName] = csvText;
+                localStorage.setItem('saliappi_all_programs', JSON.stringify(allPrograms));
+                activeProgramName = progName;
+                localStorage.setItem('saliappi_active_program', activeProgramName);
+                updateProgramSelectDropdown();
+                selectedWeekView = null;
+                parseAndLoadCSV(csvText, true);
+                alert(`Ohjelma "${progName}" tuotu onnistuneesti!`);
+            };
+            reader.readAsText(file, 'UTF-8');
+            event.target.value = '';
+        }
+
+        function deleteCurrentProgram() {
+            if (Object.keys(allPrograms).length <= 1) { alert('Et voi poistaa viimeistä ohjelmaa.'); return; }
+            if (!confirm(`Poistetaanko ohjelma "${activeProgramName}"?`)) return;
+            delete allPrograms[activeProgramName];
+            localStorage.setItem('saliappi_all_programs', JSON.stringify(allPrograms));
+            activeProgramName = Object.keys(allPrograms)[0];
+            localStorage.setItem('saliappi_active_program', activeProgramName);
+            updateProgramSelectDropdown();
+            loadProgramData(activeProgramName);
+            renderMainUI();
+        }
+
+        function startNewSeason() {
+            let newName = prompt('Anna uudelle kaudelle uusi nimi:', activeProgramName + ' 2027');
+            if (!newName) return;
+            allPrograms[newName] = allPrograms[activeProgramName];
+            localStorage.setItem('saliappi_all_programs', JSON.stringify(allPrograms));
+            activeProgramName = newName;
+            localStorage.setItem('saliappi_active_program', activeProgramName);
+            selectedWeekView = null;
+            updateProgramSelectDropdown();
+            loadProgramData(activeProgramName);
+            renderMainUI();
+            alert(`Uusi kausi "${newName}" aloitettu!`);
+        }
+
+        function downloadTemplate() {
+            const csvContent = '\uFEFF' + allPrograms[activeProgramName];
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.setAttribute('download', 'treeniohjelma_malli.csv');
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        function parseAndLoadCSV(csvText, saveToStorage) {
+            const lines = csvText.split(/\r\n|\n/);
+            if (lines.length < 2) return;
+            const delimiter = lines[0].includes(';') ? ';' : ',';
+            let parsed = [];
+            for (let i = 1; i < lines.length; i++) {
+                if (!lines[i].trim()) continue;
+                const cols = lines[i].split(delimiter).map(c => c.trim().replace(/^"|"$/g, ''));
+                if (cols.length >= 6) {
+                    parsed.push({
+                        id: i,
+                        viikko: parseInt(cols[0]) || 1,
+                        paiva: cols[1] || 'Treeni 1',
+                        liike: cols[2] || 'Liike',
+                        sarjat: parseInt(cols[3]) || 3,
+                        toistot: cols[4] || '8-10',
+                        paino: parseFloat((cols[5] || '0').replace(',', '.')) || 0,
+                        ohje: cols[6] || ''
+                    });
+                }
+            }
+            currentWorkout = parsed;
+            if (saveToStorage) {
+                allPrograms[activeProgramName] = csvText;
+                localStorage.setItem('saliappi_all_programs', JSON.stringify(allPrograms));
+            }
+            renderMainUI();
+        }
+
+        function openWeekView(weekNum) { selectedWeekView = weekNum; renderMainUI(); }
+        function closeWeekView() { selectedWeekView = null; renderMainUI(); }
+
+        function renderMainUI() {
+            const container = document.getElementById('workout-container');
+            if (!container) return;
+            if (currentWorkout.length === 0) { container.innerHTML = `<div class="text-center py-12 text-slate-500 border-2 border-dashed border-slate-800 rounded-2xl">Ei treeniohjelmaa ladattuna.</div>`; return; }
+
+            const weeks = [...new Set(currentWorkout.map(i => i.viikko))].sort((a, b) => a - b);
+            if (selectedWeekView !== null && weeks.includes(selectedWeekView)) {
+                const w = selectedWeekView;
+                const weekWorkouts = [...new Set(currentWorkout.filter(i => i.viikko === w).map(i => i.paiva))];
+                let html = `<div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-4"><div class="flex items-center gap-3 border-b border-slate-800 pb-4"><button onclick="closeWeekView()" class="bg-slate-800 text-slate-200 text-xs px-3 py-2 rounded-xl">← Kaikki viikot</button><h3 class="text-lg font-bold">Viikko ${w}</h3></div><div class="grid grid-cols-1 sm:grid-cols-2 gap-3">`;
+                
+                weekWorkouts.forEach(wo => {
+                    const isDone = completedWorkouts[`${activeProgramName}_${w}_${wo}`];
+                    html += `<div class="bg-slate-950/70 border ${isDone ? 'border-emerald-900' : 'border-slate-800'} rounded-xl p-4 flex justify-between items-center"><div><h4 class="font-bold">${wo}</h4>${isDone ? '<span class="text-xs text-emerald-400">Valmis ✓</span>' : ''}</div><div class="flex gap-2"><button onclick="openFocusMode(${w}, '${wo}')" class="bg-emerald-600 text-slate-950 font-bold px-3 py-2 rounded-lg text-xs">Aloita</button></div></div>`;
+                });
+                html += `</div></div>`;
+                container.innerHTML = html;
+                return;
+            }
+
+            let html = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">`;
+            weeks.forEach(w => {
+                const weekWorkouts = [...new Set(currentWorkout.filter(i => i.viikko === w).map(i => i.paiva))];
+                const doneCount = weekWorkouts.filter(wo => completedWorkouts[`${activeProgramName}_${w}_${wo}`]).length;
+                html += `<div onclick="openWeekView(${w})" class="cursor-pointer bg-slate-900 border border-slate-800 hover:border-emerald-500 rounded-2xl p-5 transition-all"><h3 class="text-lg font-bold text-slate-100 mb-2">Viikko ${w}</h3><p class="text-xs text-slate-400">Tehty treenejä: ${doneCount} / ${weekWorkouts.length}</p></div>`;
+            });
+            html += `</div>`;
+            container.innerHTML = html;
+        }
+
+        function openFocusMode(week, workoutName) {
+            activeFocusWeek = week;
+            activeFocusWorkout = workoutName;
+            activeFocusExerciseIndex = 0;
+            document.getElementById('tab-workout').classList.add('hidden');
+            document.getElementById('program-toolbar').classList.add('hidden');
+            document.getElementById('focus-view').classList.remove('hidden');
+            document.getElementById('focus-title').innerText = `Viikko ${week} — ${workoutName}`;
+            renderFocusExerciseTabs();
+            renderFocusExerciseCard();
+        }
+
+        function closeFocusMode() {
+            document.getElementById('focus-view').classList.add('hidden');
+            document.getElementById('tab-workout').classList.remove('hidden');
+            document.getElementById('program-toolbar').classList.remove('hidden');
+            selectedWeekView = activeFocusWeek;
+            renderMainUI();
+        }
+
+        function renderFocusExerciseTabs() {
+            const exercises = currentWorkout.filter(i => i.viikko === activeFocusWeek && i.paiva === activeFocusWorkout);
+            const container = document.getElementById('focus-exercise-tabs');
+            let html = '';
+            exercises.forEach((ex, idx) => {
+                const isActive = idx === activeFocusExerciseIndex;
+                html += `<button onclick="setActiveExerciseIndex(${idx})" class="px-3 py-1.5 rounded-lg text-xs font-semibold border ${isActive ? 'bg-emerald-500 text-slate-950 border-emerald-400' : 'bg-slate-900 text-slate-400 border-slate-800'}">${ex.liike}</button>`;
+            });
+            container.innerHTML = html;
+        }
+
+        window.setActiveExerciseIndex = function(idx) {
+            activeFocusExerciseIndex = idx;
+            renderFocusExerciseTabs();
+            renderFocusExerciseCard();
+        }
+
+        function renderFocusExerciseCard() {
+            const exercises = currentWorkout.filter(i => i.viikko === activeFocusWeek && i.paiva === activeFocusWorkout);
+            const container = document.getElementById('focus-exercise-card');
+            if (exercises.length === 0) return;
+            const item = exercises[activeFocusExerciseIndex];
+
+            // Hae aiemmat tiedot tälle liikkeelle historiasta
+            const exerciseHistory = workoutHistory.filter(h => h.liike === item.liike);
+            const latestHistory = exerciseHistory.length > 0 ? exerciseHistory[exerciseHistory.length - 1] : null;
+            let exercisePR = 0;
+            exerciseHistory.forEach(h => {
+                h.sarjatData.forEach(s => {
+                    if (s.paino > exercisePR) exercisePR = s.paino;
+                });
+            });
+
+            let html = `<h4 class="font-bold text-lg text-emerald-400">${item.liike}</h4>` +
+                       `<p class="text-xs text-slate-400">Tavoite: ${item.sarjat} sarjaa × ${item.toistot} toistoa</p>`;
+            
+            // Näytä edellinen tulos, PR ja muistiinpano
+            html += `<div class="bg-slate-950/80 border border-slate-800 p-3 rounded-xl text-xs space-y-1">` +
+                    `<div class="flex justify-between text-slate-400 font-semibold"><span>🏆 Ennätys (PR): <strong class="text-emerald-400">${exercisePR > 0 ? exercisePR + ' kg' : 'Ei vielä'}</strong></span></div>`;
+            if (latestHistory) {
+                html += `<div class="text-slate-300"><strong>Edellinen (${latestHistory.pvm}):</strong> ${latestHistory.sarjatKuvattava}</div>`;
+                if (latestHistory.muistiinpano) {
+                    html += `<div class="text-slate-400 italic">💬 Edellinen muistiinpano: "${latestHistory.muistiinpano}"</div>`;
+                }
+            } else {
+                html += `<div class="text-slate-500 italic">Ei aikaisempia suorituksia tälle liikkeelle.</div>`;
+            }
+            html += `</div>`;
+
+            if (item.ohje) {
+                html += `<div class="bg-emerald-950/40 border border-emerald-900/60 p-3 rounded-xl text-xs text-emerald-300">💡 <strong>Ohje:</strong> ${item.ohje}</div>`;
+            }
+
+            html += `<div class="space-y-2">`;
+            for (let s = 1; s <= item.sarjat; s++) {
+                html += `<div class="flex items-center gap-2 bg-slate-950 p-2 rounded-xl border border-slate-800"><span class="text-xs text-slate-400 w-16">Sarja ${s}</span><input type="number" step="0.5" id="weight-${item.id}-${s}" value="${item.paino}" class="w-20 bg-slate-900 border border-slate-800 rounded px-2 py-1 text-center text-sm"><span class="text-xs">kg</span><input type="number" id="reps-${item.id}-${s}" placeholder="Toistot" class="w-20 bg-slate-900 border border-slate-800 rounded px-2 py-1 text-center text-sm"><span class="text-xs">toist.</span></div>`;
+            }
+            html += `</div>`;
+            
+            html += `<div><label class="block text-xs font-medium text-slate-400 mb-1">Muistiinpano / fiilis tästä liikkeestä</label><input type="text" id="exercise-note-${item.id}" placeholder="Esim. tuntui hyvältä, ensi kerralla lisää painoa" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200"></div>`;
+
+            html += `<button onclick="saveExerciseLog(${item.id}, '${item.liike}', ${item.sarjat}, ${activeFocusExerciseIndex === exercises.length - 1})" class="w-full bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-bold py-3 rounded-xl text-sm">Tallenna ja seuraava →</button>`;
+            container.innerHTML = html;
+        }
+
+        window.saveExerciseLog = function(exerciseId, exerciseName, totalSets, isLast) {
+            let sarjatData = [], textSummary = [];
+            for (let s = 1; s <= totalSets; s++) {
+                const w = parseFloat(document.getElementById(`weight-${exerciseId}-${s}`).value) || 0;
+                const r = parseInt(document.getElementById(`reps-${exerciseId}-${s}`).value) || 0;
+                if (r > 0) { sarjatData.push({ paino: w, toistot: r }); textSummary.push(`${w} kg × ${r}`); }
+            }
+            if (sarjatData.length === 0) { alert('Kirjaa toistot!'); return; }
+            
+            const noteInput = document.getElementById(`exercise-note-${exerciseId}`);
+            const muistiinpano = noteInput ? noteInput.value.trim() : '';
+
+            workoutHistory.push({ 
+                pvm: new Date().toLocaleDateString('fi-FI'), 
+                timestamp: Date.now(), 
+                liike: exerciseName, 
+                sarjatKuvattava: textSummary.join(', '), 
+                sarjatData,
+                muistiinpano 
+            });
+            localStorage.setItem('saliappi_history', JSON.stringify(workoutHistory));
+            if (isLast) {
+                completedWorkouts[`${activeProgramName}_${activeFocusWeek}_${activeFocusWorkout}`] = true;
+                localStorage.setItem('saliappi_completed', JSON.stringify(completedWorkouts));
+                alert('Treeni valmis!');
+                closeFocusMode();
+            } else {
+                activeFocusExerciseIndex++;
+                renderFocusExerciseTabs();
+                renderFocusExerciseCard();
+            }
+            updateHistoryUI();
+        }
+
+        function updateHistoryUI() {
+            const select = document.getElementById('historyExerciseSelect');
+            if (!select) return;
+            const unique = [...new Set(workoutHistory.map(h => h.liike))];
+            select.innerHTML = unique.length === 0 ? '<option value="">Ei liikkeitä</option>' : '';
+            unique.forEach(ex => select.innerHTML += `<option value="${ex}">${ex}</option>`);
+            renderHistoryChart();
+            renderPRTable();
+            renderExerciseHistoryList();
+        }
+
+        function renderHistoryChart() {
+            if (typeof Chart === 'undefined') return;
+            const exerciseSelect = document.getElementById('historyExerciseSelect');
+            if (!exerciseSelect) return;
+            const exercise = exerciseSelect.value;
+            const ctxEl = document.getElementById('progressChart');
+            if (!ctxEl) return;
+            const ctx = ctxEl.getContext('2d');
+            const filtered = workoutHistory.filter(h => h.liike === exercise);
+            if (chartInstance) chartInstance.destroy();
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: { labels: filtered.map(h => h.pvm), datasets: [{ label: 'Maksimipaino (kg)', data: filtered.map(h => Math.max(...h.sarjatData.map(s => s.paino))), borderColor: '#10b981', tension: 0.2 }] },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+        }
+
+        function renderExerciseHistoryList() {
+            const exerciseSelect = document.getElementById('historyExerciseSelect');
+            const container = document.getElementById('exerciseHistoryList');
+            if (!exerciseSelect || !container) return;
+            const exercise = exerciseSelect.value;
+            const filtered = workoutHistory.filter(h => h.liike === exercise).reverse();
+
+            if (filtered.length === 0) {
+                container.innerHTML = `<p class="text-sm text-slate-500 italic">Ei aikaisempia merkintöjä tälle liikkeelle.</p>`;
+                return;
+            }
+
+            let html = '';
+            filtered.forEach(h => {
+                html += `<div class="bg-slate-950/70 border border-slate-800 p-3 rounded-xl space-y-1">` +
+                        `<div class="flex justify-between text-xs text-slate-400 font-semibold"><span>📅 ${h.pvm}</span></div>` +
+                        `<p class="text-sm text-emerald-400 font-bold">${h.sarjatKuvattava}</p>` +
+                        (h.muistiinpano ? `<p class="text-xs text-slate-300 italic bg-slate-900 p-2 rounded border border-slate-800">💬 "${h.muistiinpano}"</p>` : '') +
+                        `</div>`;
+            });
+            container.innerHTML = html;
+        }
+
+        function renderPRTable() {
+            const container = document.getElementById('prTableContainer');
+            if (!container) return;
+            let bests = {};
+            workoutHistory.forEach(h => { h.sarjatData.forEach(s => { if (s.paino > (bests[h.liike] || 0)) bests[h.liike] = s.paino; }); });
+            let html = `<table class="w-full text-left text-sm"><tr class="border-b border-slate-800 text-slate-400"><th class="p-2">Liike</th><th class="p-2">Max (PR)</th></tr>`;
+            for (const [liike, max] of Object.entries(bests)) { html += `<tr class="border-b border-slate-900"><td class="p-2">${liike}</td><td class="p-2 font-bold text-emerald-400">${max} kg</td></tr>`; }
+            container.innerHTML = html + `</table>`;
+        }
+
+        function exportHistoryCSV() {
+            let csv = 'Pvm;Liike;Sarjatiedot;Muistiinpano\n';
+            workoutHistory.forEach(h => csv += `${h.pvm};"${h.liike}";"${h.sarjatKuvattava}";"${h.muistiinpano || ''}"\n`);
+            const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.setAttribute('download', 'salihistoria.csv');
+            link.click();
+        }
+
+        function clearHistoryData() {
+            if (confirm('Tyhjennetäänkö historia?')) { workoutHistory = []; localStorage.removeItem('saliappi_history'); updateHistoryUI(); renderMainUI(); }
+        }
+
+        function renderDietView() {
+            const container = document.getElementById('dietMealsContainer');
+            if (!container) return;
+            const diet = dietsData[activeDietKey];
+            if (!diet) return;
+            let html = `<div class="bg-emerald-950/20 border border-emerald-900/40 p-3 rounded-xl mb-4"><p class="text-xs text-emerald-300 font-semibold">⚡ Treenijuomaohje: ${diet.intra}</p></div>`;
+            diet.meals.forEach(m => {
+                html += `<div class="bg-slate-950/70 border border-slate-800 rounded-xl p-4 space-y-2"><h4 class="font-bold text-emerald-400">${m.name}</h4><ul class="list-disc list-inside text-xs text-slate-300 space-y-1">${m.items.map(i => `<li>${i}</li>`).join('')}</ul></div>`;
+            });
+            container.innerHTML = html;
+        }
+
+        function renderRecipes() {
+            const container = document.getElementById('recipesContainer');
+            if (!container) return;
+            let html = '';
+            recipes.forEach(r => {
+                html += `<div class="bg-slate-950/70 border border-slate-800 rounded-xl p-4 space-y-2 flex flex-col justify-between"><div><span class="text-[10px] bg-emerald-950 text-emerald-300 px-2 py-0.5 rounded border border-emerald-900 font-semibold">${r.category}</span><h4 class="font-bold text-slate-100 text-base mt-1">${r.title}</h4><p class="text-xs text-slate-400 mb-2">${r.servings}</p><ul class="list-disc list-inside text-xs text-slate-300 space-y-0.5">${r.ingredients.map(i => `<li>${i}</li>`).join('')}</ul></div><p class="text-xs text-slate-300 pt-2 mt-2 border-t border-slate-900"><strong>Valmistus:</strong> ${r.instructions}</p></div>`;
+            });
+            container.innerHTML = html;
+        }
+    </script>
+</body>
+</html>
